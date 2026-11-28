@@ -1,0 +1,17 @@
+{
+  "name": "Rallye Vélo Positive",
+  "short_name": "Rallye Positive",
+  "description": "Découvrez l'Île de Ré à vélo avec Rallye Vélo Positive.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#174D36",
+  "theme_color": "#174D36",
+  "icons": [
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
