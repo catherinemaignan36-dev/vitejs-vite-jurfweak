@@ -1282,8 +1282,20 @@ async function chargerRallyes() {
     const statut = document.createElement('p')
     statut.textContent = rallye.actif ? 'Rallye actif' : 'Rallye inactif'
 
-    carte.append(titre, description, statut)
+    const supprimerRallye = document.createElement('button')
+    supprimerRallye.type = 'button'
+    supprimerRallye.textContent = 'Supprimer ce rallye'
+    supprimerRallye.style.cssText =
+      'background:#b3261e;color:white;border:0;padding:10px 18px;border-radius:8px;cursor:pointer;margin-top:10px;'
+    supprimerRallye.addEventListener('click', event => {
+      event.stopPropagation()
+      supprimerUnRallye(rallye)
+    })
+    supprimerRallye.addEventListener('keydown', event => {
+      event.stopPropagation()
+    })
 
+    carte.append(titre, description, statut, supprimerRallye)
 carte.style.cursor = 'pointer'
 carte.setAttribute('role', 'button')
 carte.setAttribute('tabindex', '0')
@@ -1792,4 +1804,56 @@ function installerGenerateurCode() {
       bouton.textContent = 'Générer le code'
     }
   })
+}
+
+async function supprimerUnRallye(rallye) {
+  const message = $('#rallye-message')
+  message.textContent = 'Vérification en cours...'
+
+  const { count, error: erreurCount } = await supabase
+    .from('equipes')
+    .select('id', { count: 'exact', head: true })
+    .eq('rallye_id', rallye.id)
+
+  if (erreurCount) {
+    message.textContent = `Vérification impossible : ${erreurCount.message}`
+    return
+  }
+
+  if (count > 0) {
+    message.textContent =
+      `Impossible de supprimer « ${rallye.nom} » : ${count} équipe(s) y sont rattachée(s).`
+    return
+  }
+
+  const ok = confirm(
+    `Supprimer définitivement le rallye « ${rallye.nom} » ?\n\nCette action est irréversible.`
+  )
+
+  if (!ok) {
+    message.textContent = ''
+    return
+  }
+
+  message.textContent = 'Suppression en cours...'
+
+  const { data, error } = await supabase
+    .from('rallyes')
+    .delete()
+    .eq('id', rallye.id)
+    .select()
+
+  if (error) {
+    message.textContent = `Erreur : ${error.message}`
+    return
+  }
+
+  if (!data || data.length === 0) {
+    message.textContent =
+      'Rien n’a été supprimé : il manque sûrement la règle de suppression dans Supabase.'
+    return
+  }
+
+  message.textContent = `Le rallye « ${rallye.nom} » a été supprimé.`
+  await chargerRallyes()
 }
