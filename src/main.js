@@ -1,6 +1,10 @@
 import './style.css'
 import { supabase } from './supabase.js'
-import { initialiserCarteRallye, actualiserPositionCarte } from './carte-rallye.js'
+import {
+  initialiserCarteRallye,
+  actualiserPositionCarte,
+  definirEtapeCarte
+} from './carte-rallye.js'
 import { initialiserGestionEtapes } from './admin-etapes.js'
 import { COORDONNEES_ETAPES } from './coordonnees-etapes.js'
 const app = document.querySelector('#app')
@@ -68,7 +72,7 @@ async function chargerEtapesDepuisBase() {
     const requete = supabase
       .from('stages')
       .select('numero, nom, titre, introduction, enigme, indice, photo_url, latitude, longitude')
-      .eq('rallye_id', RALLYE_ID_PRINCIPAL)
+      .eq('rallye_id', rallyeIdEquipe || RALLYE_ID_PRINCIPAL)
 
     const delai = new Promise((_, rejeter) =>
       setTimeout(() => rejeter(new Error('Délai dépassé')), 4000)
@@ -340,6 +344,7 @@ let nomEquipeActuel = sessionStorage.getItem('nomEquipeActuel') || ''
 let codeEquipeActuel = sessionStorage.getItem('codeEquipeActuel') || ''
 let jetonEquipe = sessionStorage.getItem('jetonEquipe') || null
 let idEquipe = sessionStorage.getItem('idEquipe') || null
+let rallyeIdEquipe = sessionStorage.getItem('rallyeIdEquipe') || null
 let localisationAutorisee = false
 let suiviGPS = null
 let etapeActuelle = Number(sessionStorage.getItem('etapeActuelle') || 0)
@@ -586,11 +591,13 @@ async function verifierCodeEquipe(code) {
     jetonEquipe = resultat.jeton
 codeEquipeActuel = String(code || '').toUpperCase()
 idEquipe = resultat.equipe_id || null
+rallyeIdEquipe = resultat.rallye_id || null
 nomEquipeActuel = resultat.nom_equipe || 'Votre équipe'
 
 sessionStorage.setItem('jetonEquipe', jetonEquipe)
 sessionStorage.setItem('codeEquipeActuel', codeEquipeActuel)
 sessionStorage.setItem('idEquipe', idEquipe || '')
+sessionStorage.setItem('rallyeIdEquipe', rallyeIdEquipe || '')
 sessionStorage.setItem('nomEquipeActuel', nomEquipeActuel)
 
 console.log('JETON ENREGISTRÉ :', jetonEquipe ? 'OUI' : 'NON')
@@ -825,6 +832,7 @@ async function afficherEtape(index) {
   appliquerPhotoEtape(stage.number)
   afficherEcran(ecranEtape)
   initialiserCarteRallye()
+  definirEtapeCarte(stage.number)
 
   
 
@@ -1905,5 +1913,62 @@ function jouerSonArrivee() {
     })
   } catch (erreur) {
     console.warn('Impossible de jouer le son :', erreur)
+  }
+}
+
+// --------------------------------------------------
+// CHARGEMENT COMPLET DES ÉTAPES DU RALLYE DE L'ÉQUIPE
+// --------------------------------------------------
+async function chargerEtapesDuRallye() {
+  try {
+    const requete = supabase
+      .from('stages')
+      .select('numero, nom, titre, introduction, enigme, indice, photo_url, latitude, longitude, active, type_etape')
+      .eq('rallye_id', rallyeIdEquipe || RALLYE_ID_PRINCIPAL)
+      .eq('active', true)
+      .order('numero', { ascending: true })
+
+    const delai = new Promise((_, rejeter) =>
+      setTimeout(() => rejeter(new Error('Délai dépassé')), 4000)
+    )
+
+    const { data, error } = await Promise.race([requete, delai])
+    if (error) throw error
+    if (!data || data.length === 0) throw new Error('Aucune étape trouvée')
+
+    const texte = valeur =>
+      typeof valeur === 'string' ? valeur.trim() : ''
+
+    const anciennes = [...stages]
+
+    const nouvelles = data.map((ligne, index) => {
+      const numero = Number(ligne.numero)
+      const ancienne = anciennes.find(s => s.number === numero) || {}
+      const lat = Number(ligne.latitude)
+      const lon = Number(ligne.longitude)
+
+      if (texte(ligne.photo_url)) photosEtapes[numero] = texte(ligne.photo_url)
+
+      return {
+        ...ancienne,
+        number: numero,
+        name: texte(ligne.nom) || ancienne.name || `Étape ${numero}`,
+        title: texte(ligne.titre) || ancienne.title || texte(ligne.nom),
+        intro: texte(ligne.introduction) || ancienne.intro || '',
+        riddle: texte(ligne.enigme) || ancienne.riddle || '',
+        hint: texte(ligne.indice) || ancienne.hint || '',
+        lat: Number.isFinite(lat) ? lat : ancienne.lat,
+        lon: Number.isFinite(lon) ? lon : ancienne.lon,
+        photo: Boolean(ancienne.photo) || ligne.type_etape === 'photo',
+        finish: index === data.length - 1
+      }
+    })
+
+    // On remplace le contenu de la liste sans changer la liste elle-même
+    stages.splice(0, stages.length, ...nouvelles)
+
+    console.log('Étapes du rallye chargées :', nouvelles.length)
+  } catch (erreur) {
+    console.warn('Étapes de secours utilisées :', erreur.message)
   }
 }
