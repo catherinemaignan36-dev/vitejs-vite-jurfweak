@@ -742,6 +742,7 @@ $('#accepter-securite').addEventListener('change', event => {
 })
 
 $('#commencer-rallye').addEventListener('click', () => {
+  preparerSon()
   if (!jetonEquipe) {
     $('#message-securite').textContent =
       'Votre équipe doit d’abord être vérifiée avec son code.'
@@ -834,6 +835,7 @@ function debloquerEtape() {
   if (etapeDebloquee) return
 
   etapeDebloquee = true
+  jouerSonArrivee()
   $('#attente-gps').hidden = true
   $('#contenu-enigme').hidden = false
   $('#message-reponse').textContent =
@@ -1856,4 +1858,52 @@ async function supprimerUnRallye(rallye) {
 
   message.textContent = `Le rallye « ${rallye.nom} » a été supprimé.`
   await chargerRallyes()
+}
+
+// --------------------------------------------------
+// SON D'ARRIVÉE À UNE ÉTAPE
+// --------------------------------------------------
+let contexteAudio = null
+
+function preparerSon() {
+  try {
+    if (!contexteAudio) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext
+      if (AudioCtx) contexteAudio = new AudioCtx()
+    }
+    if (contexteAudio && contexteAudio.state === 'suspended') {
+      contexteAudio.resume()
+    }
+  } catch (erreur) {
+    console.warn('Son indisponible :', erreur)
+  }
+}
+
+function jouerSonArrivee() {
+  try {
+    if (navigator.vibrate) navigator.vibrate([200, 100, 200])
+    if (!contexteAudio) return
+
+    const notes = [660, 880, 1320]
+
+    notes.forEach((frequence, i) => {
+      const debut = contexteAudio.currentTime + i * 0.18
+      const oscillateur = contexteAudio.createOscillator()
+      const gain = contexteAudio.createGain()
+
+      oscillateur.type = 'sine'
+      oscillateur.frequency.value = frequence
+
+      gain.gain.setValueAtTime(0.0001, debut)
+      gain.gain.exponentialRampToValueAtTime(0.3, debut + 0.02)
+      gain.gain.exponentialRampToValueAtTime(0.0001, debut + 0.5)
+
+      oscillateur.connect(gain)
+      gain.connect(contexteAudio.destination)
+      oscillateur.start(debut)
+      oscillateur.stop(debut + 0.55)
+    })
+  } catch (erreur) {
+    console.warn('Impossible de jouer le son :', erreur)
+  }
 }
