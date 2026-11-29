@@ -1,4 +1,3 @@
-
 export function initialiserGestionEtapes({ supabase, stages, photosEtapes }) {
   const tableau = document.querySelector('#admin-tableau')
 
@@ -27,6 +26,10 @@ export function initialiserGestionEtapes({ supabase, stages, photosEtapes }) {
       Modifier les étapes
     </button>
     <div id="editeur-etapes-contenu" style="display:none;margin-top:20px;">
+      <button type="button" id="ajouter-etape"
+        style="background:#174D36;color:white;border:0;padding:10px 16px;border-radius:8px;cursor:pointer;margin-bottom:14px;">
+        + Ajouter une étape
+      </button>
       <label for="choix-etape"><strong>Choisir une étape</strong></label>
       <select id="choix-etape" style="display:block;width:100%;padding:10px;margin:8px 0 18px;"></select>
       <div id="formulaire-etape"><p>Sélectionne une étape.</p></div>
@@ -81,6 +84,17 @@ export function initialiserGestionEtapes({ supabase, stages, photosEtapes }) {
   })
 
   select.addEventListener('change', afficherEtape)
+
+  // Bouton « Ajouter une étape »
+  zone.querySelector('#ajouter-etape').addEventListener('click', () => {
+    if (!rallyeIdActuel) {
+      message.textContent = 'Sélectionne d’abord un rallye dans la liste.'
+      return
+    }
+    select.value = '__nouvelle__'
+    afficherEtape()
+    formulaire.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  })
 
   async function chargerEtapes() {
     if (!rallyeIdActuel) return
@@ -194,14 +208,22 @@ export function initialiserGestionEtapes({ supabase, stages, photosEtapes }) {
           Étape active
         </label>
 
-        <button type="submit" style="background:#174D36;color:white;border:0;padding:12px 20px;border-radius:8px;cursor:pointer;">
-          Enregistrer cette étape
-        </button>
+        <div style="display:flex;justify-content:center;gap:14px;flex-wrap:wrap;margin-top:20px;">
+          <button type="submit" style="background:#174D36;color:white;border:0;padding:12px 20px;border-radius:8px;cursor:pointer;min-width:210px;">
+            Enregistrer cette étape
+          </button>
+          <button type="button" id="supprimer-etape" style="background:#b3261e;color:white;border:0;padding:12px 20px;border-radius:8px;cursor:pointer;min-width:210px;">
+            Supprimer cette étape
+          </button>
+        </div>
       </form>
     `
 
     formulaire.querySelector('#form-edition-etape')
       .addEventListener('submit', enregistrerEtape)
+
+    formulaire.querySelector('#supprimer-etape')
+      .addEventListener('click', () => supprimerEtape(etape))
   }
 
   function afficherFormulaireNouvelleEtape() {
@@ -243,19 +265,21 @@ export function initialiserGestionEtapes({ supabase, stages, photosEtapes }) {
         <input name="photo_url" placeholder="https://..." style="display:block;width:100%;padding:10px;margin:6px 0 14px;box-sizing:border-box;">
 
         <label><strong>Latitude</strong></label>
-        <input name="latitude" type="number" step="any" style="display:block;width:100%;padding:10px;margin:6px 0 14px;box-sizing:border-box;">
+        <input name="latitude" type="number" step="any" required style="display:block;width:100%;padding:10px;margin:6px 0 14px;box-sizing:border-box;">
 
         <label><strong>Longitude</strong></label>
-        <input name="longitude" type="number" step="any" style="display:block;width:100%;padding:10px;margin:6px 0 14px;box-sizing:border-box;">
+        <input name="longitude" type="number" step="any" required style="display:block;width:100%;padding:10px;margin:6px 0 14px;box-sizing:border-box;">
 
         <label style="display:flex;align-items:center;gap:8px;margin:12px 0;">
           <input name="active" type="checkbox" checked>
           Étape active
         </label>
 
-        <button type="submit" style="background:#174D36;color:white;border:0;padding:12px 20px;border-radius:8px;cursor:pointer;">
-          Créer cette étape
-        </button>
+        <div style="display:flex;justify-content:center;margin-top:20px;">
+          <button type="submit" style="background:#174D36;color:white;border:0;padding:12px 20px;border-radius:8px;cursor:pointer;min-width:210px;">
+            Créer cette étape
+          </button>
+        </div>
       </form>
     `
 
@@ -344,6 +368,60 @@ export function initialiserGestionEtapes({ supabase, stages, photosEtapes }) {
     select.value = String(etapeCreee.id)
     afficherEtape()
     message.textContent = `L’étape ${numero} a bien été créée.`
+  }
+
+  async function supprimerEtape(etape) {
+    const ok = confirm(
+      `Supprimer définitivement l'étape ${etape.numero} (${etape.nom}) ?\n\n` +
+      `Si tu veux juste la cacher aux joueurs, annule et décoche « Étape active » à la place.`
+    )
+    if (!ok) return
+
+    message.textContent = 'Suppression en cours...'
+
+    // 1. la réponse liée à l'étape
+    const { error: erreurSolution } = await supabase
+      .from('solutions_etapes')
+      .delete()
+      .eq('etape_id', etape.id)
+
+    if (erreurSolution) {
+      message.textContent = 'Erreur (réponses) : ' + erreurSolution.message
+      return
+    }
+
+    // 2. l'étape elle-même (.select() permet de vérifier qu'une ligne a bien été supprimée)
+    const { data, error } = await supabase
+      .from('stages')
+      .delete()
+      .eq('id', etape.id)
+      .eq('rallye_id', rallyeIdActuel)
+      .select()
+
+    if (error) {
+      message.textContent = 'Erreur : ' + error.message
+      return
+    }
+
+    if (!data || data.length === 0) {
+      message.textContent = 'Rien n’a été supprimé : il manque sûrement la règle de suppression (RLS) dans Supabase.'
+      return
+    }
+
+    // 3. on recale les numéros pour ne pas laisser de trou
+    const suivantes = listeEtapes
+      .filter(e => Number(e.numero) > Number(etape.numero))
+      .sort((a, b) => a.numero - b.numero)
+
+    for (const e of suivantes) {
+      await supabase
+        .from('stages')
+        .update({ numero: e.numero - 1 })
+        .eq('id', e.id)
+    }
+
+    await chargerEtapes()
+    message.textContent = `Étape ${etape.numero} supprimée.`
   }
 
   async function enregistrerEtape(event) {
@@ -453,4 +531,3 @@ export function initialiserGestionEtapes({ supabase, stages, photosEtapes }) {
 
   return { selectionnerRallye }
 }
-
