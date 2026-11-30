@@ -186,6 +186,10 @@ app.innerHTML = `
       <span>Votre paiement est confirmé</span>
       <small>Voici votre code d'accès à conserver :</small>
       <strong id="code-equipe-affiche" style="font-size:1.8rem;letter-spacing:0.18em;"></strong>
+      <div style="background:#c62828;color:white;padding:14px;border-radius:8px;margin:15px 0;font-weight:bold;text-align:center;">
+  IMPORTANT : NOTEZ ET CONSERVEZ VOTRE CODE !
+  Il vous sera indispensable pour retrouver votre aventure.
+</div>
       <button type="button" id="copier-code-equipe" class="bouton-secondaire">Copier mon code</button>
       <small id="message-copie-code" role="status">Vous pourrez utiliser ce code pour retrouver votre aventure.</small>
     </div>
@@ -1177,30 +1181,12 @@ $('#retour-final').addEventListener('click', () => {
 // ADMINISTRATION
 // --------------------------------------------------
 
-$('#ouvrir-administration').addEventListener('click', async () => {
-  const { data: { session } } = await supabase.auth.getSession()
-
-  if (session) {
-    const { data: admin } = await supabase
-      .from('admin_users')
-      .select('user_id')
-      .eq('user_id', session.user.id)
-      .maybeSingle()
-
-  if (admin) {
-      afficherEcran(adminTableau)
-    await chargerRallyes()
-    await chargerEquipes()
-      return
-    }
-
-    await supabase.auth.signOut()
-  }
-
+$('#ouvrir-administration').addEventListener('click', () => {
   $('#admin-message').textContent = ''
   $('#admin-password').value = ''
   afficherEcran(adminConnexion)
 })
+
 
 $('#admin-retour').addEventListener('click', () => {
   afficherEcran(accueil)
@@ -1380,7 +1366,7 @@ async function chargerEquipes() {
 
   const { data: equipes, error } = await supabase
     .from('equipes')
-    .select('id, nom_equipe, etape_actuelle, code_active, paiement_valide, date_expiration')
+    .select('id, nom_equipe, code_acces, etape_actuelle, code_active, paiement_valide, date_expiration')
     .order('nom_equipe', { ascending: true })
 
   if (error) {
@@ -1409,7 +1395,7 @@ async function chargerEquipes() {
     paiement.textContent = `Paiement : ${equipe.paiement_valide ? 'validé' : 'non validé'}`
 
     const code = document.createElement('p')
-    code.textContent = `Code actif : ${equipe.code_active ? 'oui' : 'non'}`
+    code.textContent = `Code d'accès : ${equipe.code_acces || 'non disponible'} (actif : ${equipe.code_active ? 'oui' : 'non'})`
 
     const expiration = document.createElement('p')
     expiration.textContent = equipe.date_expiration
