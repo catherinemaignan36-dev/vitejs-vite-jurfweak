@@ -681,7 +681,10 @@ function ouvrirBienvenue(nom) {
   $('#code-equipe-affiche').textContent = codeEquipeActuel
   $('#bloc-code-equipe').hidden = !codeEquipeActuel
   $('#message-copie-code').textContent =
-    'Vous pourrez utiliser ce code pour retrouver votre aventure.'
+    'Pensez à copier ce code dans vos notes : il vous sera nécessaire pour retrouver votre aventure.'
+  $('#message-copie-code').style.color = '#B3261E'
+  $('#message-copie-code').style.fontSize = '0.9rem'
+  $('#message-copie-code').style.fontWeight = '500'
   $('#accepter-securite').checked = false
   $('#commencer-rallye').disabled = true
   $('#message-securite').textContent = ''
