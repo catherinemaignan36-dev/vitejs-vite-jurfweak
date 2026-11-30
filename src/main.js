@@ -1890,6 +1890,7 @@ function preparerSon() {
 function jouerSonArrivee() {
   try {
     if (navigator.vibrate) navigator.vibrate([200, 100, 200])
+    preparerSon()
     if (!contexteAudio) return
 
     const notes = [660, 880, 1320]
@@ -1972,3 +1973,12 @@ async function chargerEtapesDuRallye() {
     console.warn('Étapes de secours utilisées :', erreur.message)
   }
 }
+
+// Réveille le son à chaque touche de l'écran et au retour sur l'appli
+;['touchstart', 'click'].forEach(evenement => {
+  document.addEventListener(evenement, preparerSon, { passive: true })
+})
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') preparerSon()
+})
