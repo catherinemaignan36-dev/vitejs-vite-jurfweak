@@ -353,7 +353,7 @@ let photoSelectionnee = null
 let positionsConsecutivesValides = 0
 
 const PRECISION_GPS_MAX = 50
-const DISTANCE_DEBLOCAGE = 60
+const DISTANCE_DEBLOCAGE = 15
 const NOMBRE_MESURES_REQUISES = 2
 console.log('--- TEST SESSION RALLYE ---')
 console.log('Jeton équipe :', jetonEquipe ? 'Présent' : 'Absent')
