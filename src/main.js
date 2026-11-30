@@ -201,7 +201,7 @@ app.innerHTML = `
     <div class="rappel-securite"><strong>Un dernier conseil</strong><p>La sécurité passe avant le jeu. Ne consultez jamais votre téléphone en roulant. Arrêtez-vous dans un endroit sûr avant chaque interaction.</p></div>
     <div class="bloc-localisation">
       <h3>Activez la localisation de votre téléphone</h3>
-      <p>Elle permettra de vérifier votre arrivée à chaque lieu et de débloquer l'étape à moins de 60 mètres.</p>
+      <p>Elle permettra de vérifier votre arrivée à chaque lieu et de débloquer l'étape à moins de 15 mètres.</p>
       <button type="button" id="activer-localisation" class="bouton-secondaire">Activer ma localisation</button>
       <p id="message-localisation" role="status">Autorisez l'accès à votre position lorsque votre téléphone le demande.</p>
     </div>
@@ -232,7 +232,7 @@ app.innerHTML = `
    
     <div id="attente-gps" class="consigne-etape">
       <strong>Étape encore verrouillée</strong>
-      <p>Rejoignez ce lieu à vélo. L'énigme se débloquera lorsque vous serez à moins de 60 mètres.</p>
+      <p>Rejoignez ce lieu à vélo. L'énigme se débloquera lorsque vous serez à moins de 15 mètres.</p>
       <p id="message-gps" role="status" aria-live="polite">En attente de votre position GPS...</p>
       <p id="distance-gps"></p>
     </div>
