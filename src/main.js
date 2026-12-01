@@ -3,7 +3,8 @@ import { supabase } from './supabase.js'
 import {
   initialiserCarteRallye,
   actualiserPositionCarte,
-  definirEtapeCarte
+  definirEtapeCarte,
+  definirLieuxCarte
 } from './carte-rallye.js'
 import { initialiserGestionEtapes } from './admin-etapes.js'
 import { COORDONNEES_ETAPES } from './coordonnees-etapes.js'
@@ -772,7 +773,7 @@ $('#commencer-rallye').addEventListener('click', () => {
 
 async function afficherEtape(index) {
   arreterSuiviGPS()
-  await chargerEtapesDepuisBase()
+  await chargerEtapesDuRallye()
 
   etapeActuelle = index
   sessionStorage.setItem('etapeActuelle', String(index))
@@ -786,9 +787,9 @@ async function afficherEtape(index) {
   $('#equipe-bienvenue').textContent =
     `BIENVENUE ${nomEquipeActuel.toUpperCase()}`
 
-  $('#compteur-etape').textContent = `${stage.number} / 16`
-  $('#barre-etape').style.width = `${stage.number / 16 * 100}%`
-  $('#numero-etape').textContent =
+    $('#compteur-etape').textContent = `${stage.number} / ${stages.length}`
+    $('#barre-etape').style.width = `${stage.number / stages.length * 100}%`
+    $('#numero-etape').textContent =
     `ÉTAPE ${String(stage.number).padStart(2, '0')}`
 
   $('#titre-etape').textContent = stage.title
@@ -838,6 +839,14 @@ async function afficherEtape(index) {
 
   appliquerPhotoEtape(stage.number)
   afficherEcran(ecranEtape)
+  definirLieuxCarte(
+    stages.map(s => ({
+      numero: s.number,
+      nom: s.name,
+      lat: s.lat,
+      lng: s.lon
+    }))
+  )
   initialiserCarteRallye()
   definirEtapeCarte(stage.number)
 
@@ -1369,7 +1378,7 @@ async function chargerEquipes() {
 
   const { data: equipes, error } = await supabase
     .from('equipes')
-    .select('id, nom_equipe, code_acces, etape_actuelle, code_active, paiement_valide, date_expiration')
+    .select('id, nom_equipe, code_acces, rallye_id, etape_actuelle, code_active, paiement_valide, date_expiration')
     .order('nom_equipe', { ascending: true })
 
   if (error) {
@@ -1383,7 +1392,14 @@ async function chargerEquipes() {
   }
 
   message.textContent = `${equipes.length} équipe(s) enregistrée(s).`
+  const { data: listeRallyes } = await supabase
+    .from('rallyes')
+    .select('id, nom')
 
+  const nomsRallyes = {}
+  ;(listeRallyes || []).forEach(r => {
+    nomsRallyes[r.id] = r.nom
+  })
   equipes.forEach(equipe => {
     const carte = document.createElement('article')
     carte.className = 'carte admin-carte'
@@ -1399,7 +1415,8 @@ async function chargerEquipes() {
 
     const code = document.createElement('p')
     code.textContent = `Code d'accès : ${equipe.code_acces || 'non disponible'} (actif : ${equipe.code_active ? 'oui' : 'non'})`
-
+    const rallyeEquipe = document.createElement('p')
+    rallyeEquipe.textContent = `Rallye : ${nomsRallyes[equipe.rallye_id] || 'Rallye principal'}`
     const expiration = document.createElement('p')
     expiration.textContent = equipe.date_expiration
       ? `Expiration : ${new Date(equipe.date_expiration).toLocaleString('fr-FR')}`
@@ -1459,6 +1476,7 @@ async function chargerEquipes() {
 
     carte.append(
       titre,
+      rallyeEquipe,
       progression,
       paiement,
       code,
@@ -1726,6 +1744,29 @@ function installerGenerateurCode() {
   }
 
   labelNombre.appendChild(nombre)
+  const labelRallye = document.createElement('label')
+  labelRallye.textContent = 'Rallye'
+  labelRallye.style.display = 'none'
+
+  const choixRallye = document.createElement('select')
+  labelRallye.appendChild(choixRallye)
+
+  supabase
+    .from('rallyes')
+    .select('id, nom')
+    .order('created_at', { ascending: true })
+    .then(({ data }) => {
+      ;(data || []).forEach(rallye => {
+        const option = document.createElement('option')
+        option.value = rallye.id
+        option.textContent = rallye.nom
+        choixRallye.appendChild(option)
+      })
+
+      if ((data || []).length > 1) {
+        labelRallye.style.display = ''
+      }
+    })
 
   const bouton = document.createElement('button')
   bouton.type = 'submit'
@@ -1735,7 +1776,7 @@ function installerGenerateurCode() {
   const resultat = document.createElement('div')
   resultat.style.marginTop = '15px'
 
-  formulaire.append(labelNom, labelNombre, bouton)
+  formulaire.append(labelNom, labelNombre, labelRallye, bouton)
   zone.append(titre, formulaire, resultat)
   liste.before(zone)
 
@@ -1751,7 +1792,8 @@ function installerGenerateurCode() {
         'generer_code_offert',
         {
           p_nom_equipe: nom.value.trim(),
-          p_nombre_personnes: Number(nombre.value)
+          p_nombre_personnes: Number(nombre.value),
+          p_rallye_id: choixRallye.value || null
         }
       )
 

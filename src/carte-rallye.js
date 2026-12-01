@@ -21,8 +21,8 @@ let calculEnCours = false
 let etapeCible = 1
 let dernierCalculRoute = 0
 let numeroCalcul = 0
-
-const lieuxRallye = [
+let marqueursEtapes = []
+let lieuxRallye = [
   { numero: 1, nom: "Office de tourisme Saint-Martin", lat: 46.205735, lng: -1.365491 },
   { numero: 2, nom: "Citadelle Vauban", lat: 46.204928, lng: -1.358847 },
   { numero: 3, nom: "Porte de Toiras", lat: 46.200413, lng: -1.361900 },
@@ -156,14 +156,17 @@ function creerMarqueurEtape(lieu) {
 
   element.textContent = lieu.numero
 
-  new maplibregl.Marker({ element })
+  const marqueur = new maplibregl.Marker({ element })
     .setLngLat([lieu.lng, lieu.lat])
     .setPopup(
       new maplibregl.Popup({ offset: 18 })
         .setHTML(`<strong>Étape ${lieu.numero}</strong><br>${lieu.nom}`)
     )
     .addTo(carte)
+
+  marqueursEtapes.push(marqueur)
 }
+
 
 function creerMarqueurVelo() {
   const element = document.createElement("div")
@@ -687,4 +690,26 @@ export function actualiserPositionCarte(latitude, longitude, capGPS = null) {
   }
 
   mettreAJourConsigne(latitude, longitude)
+}
+
+export function definirLieuxCarte(lieux) {
+  const valides = (lieux || [])
+    .map(lieu => ({
+      numero: Number(lieu.numero),
+      nom: lieu.nom || '',
+      lat: Number(lieu.lat),
+      lng: Number(lieu.lng)
+    }))
+    .filter(lieu => Number.isFinite(lieu.lat) && Number.isFinite(lieu.lng))
+
+  if (!valides.length) return
+
+  lieuxRallye = valides
+
+  marqueursEtapes.forEach(marqueur => marqueur.remove())
+  marqueursEtapes = []
+
+  if (carte && carte.isStyleLoaded()) {
+    lieuxRallye.forEach(creerMarqueurEtape)
+  }
 }
