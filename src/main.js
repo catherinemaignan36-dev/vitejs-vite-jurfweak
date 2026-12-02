@@ -1991,7 +1991,7 @@ async function chargerEtapesDuRallye() {
         hint: texte(ligne.indice) || ancienne.hint || '',
         lat: Number.isFinite(lat) ? lat : ancienne.lat,
         lon: Number.isFinite(lon) ? lon : ancienne.lon,
-        photo: Boolean(ancienne.photo) || ligne.type_etape === 'photo',
+        photo: ligne.type_etape === 'photo',
         finish: index === data.length - 1
       }
     })
