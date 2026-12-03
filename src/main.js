@@ -255,10 +255,11 @@ app.innerHTML = `
         <img id="apercu-photo" alt="Aperçu de votre photo" hidden>
       </div>
       <p id="message-reponse" role="status"></p>
+      <button type="button" id="bouton-indice" class="bouton-secondaire" hidden>Voir un indice</button>
+      <p id="indice-etape" class="indice" hidden></p>
       <button type="button" id="passer-etape" class="bouton-secondaire">
   Voir la solution et passer cette étape
 </button>
-      <p id="indice-etape" class="indice" hidden></p>
       <button id="etape-suivante" class="bouton-principal" hidden>Continuer vers la prochaine étape <span>→</span></button>
     </div>
     <div id="fin-rallye" class="rappel-securite" hidden>
@@ -808,6 +809,7 @@ async function afficherEtape(index) {
   $('#message-reponse').textContent = ''
   $('#indice-etape').hidden = true
   $('#indice-etape').textContent = ''
+  $('#bouton-indice').hidden = !stage.hint
   $('#etape-suivante').hidden = true
   $('#passer-etape').hidden = false
   $('#passer-etape').disabled = false
@@ -1111,6 +1113,14 @@ $('#form-reponse-etape').addEventListener('submit', async event => {
     bouton.disabled = false
     bouton.innerHTML = 'Valider ma réponse <span>→</span>'
   }
+})
+$('#bouton-indice').addEventListener('click', () => {
+  const stage = stages[etapeActuelle]
+  if (!stage?.hint) return
+
+  $('#indice-etape').textContent = `Indice : ${stage.hint}`
+  $('#indice-etape').hidden = false
+  $('#bouton-indice').hidden = true
 })
 $('#passer-etape').addEventListener('click', async () => {
   const bouton = $('#passer-etape')
