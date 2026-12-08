@@ -306,7 +306,11 @@ app.innerHTML = `
   <div><p class="surtitre">ESPACE PRIVÉ</p><h2>Tableau de bord</h2></div>
   <button id="admin-deconnexion" class="bouton-secondaire">Déconnexion</button>
 </div>
-
+<nav class="admin-onglets">
+  <button type="button" id="onglet-gestion" class="bouton-principal">Gestion</button>
+  <button type="button" id="onglet-ventes" class="bouton-secondaire">Ventes</button>
+</nav> 
+<div id="zone-gestion">
 <h3>Créer un rallye</h3>
 <p>Créez un nouveau parcours pour vos participants.</p>
 
@@ -334,13 +338,15 @@ app.innerHTML = `
 
 <div id="liste-rallyes"></div>
 
-<hr>
+
 
 <h3>Gestion des équipes</h3>
 <p>Suivez les équipes et gérez leur progression.</p>
 <button id="actualiser-equipes" class="bouton-principal">Actualiser les équipes</button>
 <p id="admin-liste-message" role="status"></p>
 <div id="liste-equipes"></div>
+</div>
+<div id="zone-ventes" hidden></div>
 </section>
 
 <footer><strong>RALLYE VÉLO POSITIVE</strong><p>Une autre façon de découvrir l'Île de Ré.</p></footer>
@@ -1341,6 +1347,7 @@ $('#form-admin').addEventListener('submit', async event => {
     afficherEcran(adminTableau)
     await chargerRallyes()
     await chargerEquipes()
+    await chargerPaiements()
 
   } catch (erreur) {
     message.textContent = afficherErreur(
@@ -1482,7 +1489,196 @@ $('#form-creer-rallye').addEventListener('submit', async event => {
   }
 })
 
-    
+    // --------------------------------------------------
+// TABLEAU DES VENTES
+// --------------------------------------------------
+
+function installerTableauVentes() {
+  if ($('#tableau-ventes')) return
+
+  $('#zone-ventes').innerHTML = `
+    <section id="tableau-ventes">
+      <hr>
+      <h3>Suivi des ventes</h3>
+
+      <div class="admin-actions">
+        <article class="carte admin-carte">
+          <h4>Ventes payées</h4>
+          <p id="ventes-total">0</p>
+        </article>
+        <article class="carte admin-carte">
+          <h4>Chiffre d'affaires encaissé</h4>
+          <p id="ventes-ca">0,00 €</p>
+        </article>
+        <article class="carte admin-carte">
+          <h4>Ventes du mois</h4>
+          <p id="ventes-mois">0</p>
+        </article>
+        <article class="carte admin-carte">
+          <h4>CA du mois</h4>
+          <p id="ventes-ca-mois">0,00 €</p>
+        </article>
+        <article class="carte admin-carte">
+          <h4>Paiements en attente</h4>
+          <p id="ventes-attente">0</p>
+        </article>
+        <article class="carte admin-carte">
+          <h4>Paiements échoués</h4>
+          <p id="ventes-echoues">0</p>
+        </article>
+      </div>
+
+      <h4>Historique des ventes</h4>
+      <label for="filtre-mois-ventes">Filtrer par mois</label>
+      <input type="month" id="filtre-mois-ventes">
+
+      <button type="button" id="actualiser-ventes"
+        class="bouton-principal">
+        Actualiser les ventes
+      </button>
+
+      <p id="message-ventes" role="status"></p>
+
+      <div style="overflow-x:auto">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Équipe</th>
+              <th>Montant</th>
+              <th>Statut</th>
+            </tr>
+          </thead>
+          <tbody id="historique-ventes"></tbody>
+        </table>
+      </div>
+      </section>
+      `
+
+  $('#actualiser-ventes').addEventListener('click', chargerPaiements)
+  $('#filtre-mois-ventes').addEventListener('change', chargerPaiements)
+}
+
+
+$('#onglet-gestion').addEventListener('click', () => {
+  $('#zone-gestion').hidden = false
+  $('#zone-ventes').hidden = true
+})
+
+$('#onglet-ventes').addEventListener('click', () => {
+  $('#zone-gestion').hidden = true
+  $('#zone-ventes').hidden = false
+  chargerPaiements()
+})
+function normaliserStatutPaiement(statut) {
+  return String(statut || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+}
+
+function paiementEstPaye(statut) {
+  return [
+    'paid', 'paye', 'success', 'succeeded',
+    'complete', 'completed', 'valide'
+  ].includes(normaliserStatutPaiement(statut))
+}
+
+function paiementEstEnAttente(statut) {
+  return [
+    'en_attente', 'pending', 'processing',
+    'created', 'in_progress'
+  ].includes(normaliserStatutPaiement(statut))
+}
+
+function paiementEstEchoue(statut) {
+  return [
+    'echec', 'failed', 'failure', 'cancelled',
+    'canceled', 'refused', 'declined',
+    'expired', 'expire', 'annule', 'annulee'
+  ].includes(normaliserStatutPaiement(statut))
+}
+
+function formaterEuros(montant) {
+  return Number(montant || 0).toLocaleString('fr-FR', {
+    style: 'currency',
+    currency: 'EUR'
+  })
+}
+
+async function chargerPaiements() {
+  installerTableauVentes()
+
+  const message = $('#message-ventes')
+  const historique = $('#historique-ventes')
+
+  message.textContent = 'Chargement des ventes...'
+  historique.innerHTML = ''
+
+  const { data: paiements, error } = await supabase
+    .from('paiements')
+    .select('id, equipe_id, montant_euros, statut, created_at, equipes(nom_equipe)')
+    .order('created_at', { ascending: false })
+
+  if (error) {
+    message.textContent = `Impossible de charger les ventes : ${error.message}`
+    return
+  }
+
+  const ventes = paiements || []
+  const moisSelectionne = $('#filtre-mois-ventes').value
+  const maintenant = new Date()
+  const moisActuel = `${maintenant.getFullYear()}-${String(maintenant.getMonth() + 1).padStart(2, '0')}`
+
+  const payes = ventes.filter(p => paiementEstPaye(p.statut))
+  const enAttente = ventes.filter(p => paiementEstEnAttente(p.statut))
+  const echoues = ventes.filter(p => paiementEstEchoue(p.statut))
+
+  const ventesMois = payes.filter(p =>
+    String(p.created_at).slice(0, 7) === moisActuel
+  )
+
+  const caTotal = payes.reduce((total, p) =>
+    total + Number(p.montant_euros || 0), 0
+  )
+
+  const caMois = ventesMois.reduce((total, p) =>
+    total + Number(p.montant_euros || 0), 0
+  )
+
+  $('#ventes-total').textContent = payes.length
+  $('#ventes-ca').textContent = formaterEuros(caTotal)
+  $('#ventes-mois').textContent = ventesMois.length
+  $('#ventes-ca-mois').textContent = formaterEuros(caMois)
+  $('#ventes-attente').textContent = enAttente.length
+  $('#ventes-echoues').textContent = echoues.length
+
+  const ventesAffichees = moisSelectionne
+    ? ventes.filter(p => String(p.created_at).slice(0, 7) === moisSelectionne)
+    : ventes
+
+  ventesAffichees.forEach(p => {
+    const ligne = document.createElement('tr')
+
+    const date = document.createElement('td')
+    date.textContent = new Date(p.created_at).toLocaleString('fr-FR')
+
+    const equipe = document.createElement('td')
+    equipe.textContent = p.equipes?.nom_equipe || 'Équipe inconnue'
+
+    const montant = document.createElement('td')
+    montant.textContent = formaterEuros(p.montant_euros)
+
+    const statut = document.createElement('td')
+    statut.textContent = p.statut || 'Inconnu'
+
+    ligne.append(date, equipe, montant, statut)
+    historique.appendChild(ligne)
+  })
+
+  message.textContent = `${ventesAffichees.length} paiement(s) affiché(s).`
+}
 async function chargerEquipes() {
   const liste = $('#liste-equipes')
   const message = $('#admin-liste-message')
