@@ -151,6 +151,10 @@ app.innerHTML = `
     <p class="surtitre">VOTRE AVENTURE</p><h2>Créons votre équipe</h2>
     <p>Choisissez votre nom et indiquez le nombre de participants.</p>
     <form id="form-equipe">
+    <label for="choix-rallye">Choisissez votre rallye</label>
+<select id="choix-rallye" required>
+  <option value="">Chargement des rallyes...</option>
+</select>
       <label for="nom-equipe">Nom de votre équipe</label>
       <input id="nom-equipe" type="text" minlength="2" maxlength="60" placeholder="Exemple : Les Aventuriers" required>
       <label for="nombre-personnes">Nombre de participants</label>
@@ -263,10 +267,12 @@ app.innerHTML = `
       <button id="etape-suivante" class="bouton-principal" hidden>Continuer vers la prochaine étape <span>→</span></button>
     </div>
     <div id="fin-rallye" class="rappel-securite" hidden>
-      <strong>Félicitations !</strong>
-      <p>Vous avez terminé les 16 étapes du Rallye Vélo Positive. Merci d'avoir découvert l'Île de Ré autrement !</p>
-      <button id="retour-final" class="bouton-principal">Revenir à l'accueil</button>
-    </div>
+    <strong>Félicitations !</strong>
+    <p>Vous avez terminé les 16 étapes du Rallye Vélo Positive. Merci d'avoir découvert l'Île de Ré autrement !</p>
+    <p>Vous avez aimé l'aventure ? Votre avis nous aide beaucoup à faire connaître le rallye.</p>
+    <a href="https://g.page/r/CYchsUvOrB_sEAE/review" target="_blank" rel="noopener" class="bouton-principal" style="display:block;text-align:center;text-decoration:none;margin-bottom:12px;">Laisser un avis Google ⭐</a>
+    <button id="retour-final" class="bouton-secondaire">Revenir à l'accueil</button>
+  </div>
   </section>
 
   <section id="admin-connexion" class="panneau" hidden>
@@ -483,6 +489,7 @@ $('#form-equipe').addEventListener('submit', async event => {
         body: {
           nom_equipe: nom,
           nombre_personnes: nombre,
+          rallye_id: $('#choix-rallye').value,
           url_retour: window.location.origin
         }
       }
@@ -2023,3 +2030,35 @@ async function chargerEtapesDuRallye() {
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') preparerSon()
 })
+// --------------------------------------------------
+// CHOIX DU RALLYE (COMMUNE) PAR LE CLIENT
+// --------------------------------------------------
+async function chargerChoixRallyes() {
+  const choix = $('#choix-rallye')
+
+  const { data, error } = await supabase
+    .from('rallyes')
+    .select('id, nom')
+    .eq('actif', true)
+    .order('nom', { ascending: true })
+
+  choix.innerHTML = ''
+
+  if (error || !data || data.length === 0) {
+    console.warn('Rallyes non chargés :', error?.message || 'aucun rallye actif')
+    const option = document.createElement('option')
+    option.value = RALLYE_ID_PRINCIPAL
+    option.textContent = 'Rallye principal'
+    choix.appendChild(option)
+    return
+  }
+
+  data.forEach(rallye => {
+    const option = document.createElement('option')
+    option.value = rallye.id
+    option.textContent = rallye.nom
+    choix.appendChild(option)
+  })
+}
+
+chargerChoixRallyes()
