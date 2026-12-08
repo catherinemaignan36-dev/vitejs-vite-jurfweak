@@ -1307,6 +1307,21 @@ async function chargerRallyes() {
     const statut = document.createElement('p')
     statut.textContent = rallye.actif ? 'Rallye actif' : 'Rallye inactif'
 
+    const basculerRallye = document.createElement('button')
+    basculerRallye.type = 'button'
+    basculerRallye.className = 'bouton-secondaire'
+    basculerRallye.style.marginTop = '10px'
+    basculerRallye.style.marginRight = '10px'
+    basculerRallye.textContent = rallye.actif
+      ? 'Désactiver ce rallye'
+      : 'Activer ce rallye'
+    basculerRallye.addEventListener('click', event => {
+      event.stopPropagation()
+      basculerUnRallye(rallye)
+    })
+    basculerRallye.addEventListener('keydown', event => {
+      event.stopPropagation()
+    })
     const supprimerRallye = document.createElement('button')
     supprimerRallye.type = 'button'
     supprimerRallye.textContent = 'Supprimer ce rallye'
@@ -1320,11 +1335,11 @@ async function chargerRallyes() {
       event.stopPropagation()
     })
 
-    carte.append(titre, description, statut, supprimerRallye)
-carte.style.cursor = 'pointer'
-carte.setAttribute('role', 'button')
-carte.setAttribute('tabindex', '0')
-carte.title = 'Cliquer pour gérer les étapes de ce rallye'
+    carte.append(titre, description, statut, basculerRallye, supprimerRallye)
+    carte.style.cursor = 'pointer'
+    carte.setAttribute('role', 'button')
+    carte.setAttribute('tabindex', '0')
+    carte.title = 'Cliquer pour gérer les étapes de ce rallye'
 
 carte.addEventListener('click', () => {
   gestionEtapes.selectionnerRallye(rallye.id, rallye.nom)
@@ -2062,3 +2077,32 @@ async function chargerChoixRallyes() {
 }
 
 chargerChoixRallyes()
+
+async function basculerUnRallye(rallye) {
+  const message = $('#rallye-message')
+  const nouvelEtat = !rallye.actif
+
+  message.textContent = 'Mise à jour en cours...'
+
+  const { data, error } = await supabase
+    .from('rallyes')
+    .update({ actif: nouvelEtat })
+    .eq('id', rallye.id)
+    .select()
+
+  if (error) {
+    message.textContent = `Erreur : ${error.message}`
+    return
+  }
+
+  if (!data || data.length === 0) {
+    message.textContent =
+      'Rien n’a été modifié : il manque sûrement la règle de modification dans Supabase.'
+    return
+  }
+
+  message.textContent =
+    `Le rallye « ${rallye.nom} » est maintenant ${nouvelEtat ? 'actif' : 'inactif'}.`
+
+  await chargerRallyes()
+}
