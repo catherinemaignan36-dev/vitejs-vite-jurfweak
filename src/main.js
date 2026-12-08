@@ -270,9 +270,20 @@ app.innerHTML = `
     <strong>Félicitations !</strong>
     <p>Vous avez terminé les 16 étapes du Rallye Vélo Positive. Merci d'avoir découvert l'Île de Ré autrement !</p>
     <p>Vous avez aimé l'aventure ? Votre avis nous aide beaucoup à faire connaître le rallye.</p>
+
     <a href="https://g.page/r/CYchsUvOrB_sEAE/review" target="_blank" rel="noopener" class="bouton-principal" style="display:block;text-align:center;text-decoration:none;margin-bottom:12px;">Laisser un avis Google ⭐</a>
+
+    <!-- RÉCUPÉRER LES PHOTOS -->
+    <button type="button" id="telecharger-photos-equipe" class="bouton-principal" style="display:block;width:100%;margin-bottom:12px;">
+      Récupérer mes photos
+    </button>
+
+    <p id="message-telechargement-photos" role="status" aria-live="polite"></p>
+
+    <div id="liens-telechargement-photos" style="display:grid;gap:10px;margin-bottom:15px;"></div>
+
     <button id="retour-final" class="bouton-secondaire">Revenir à l'accueil</button>
-  </div>
+</div>
   </section>
 
   <section id="admin-connexion" class="panneau" hidden>
@@ -1121,6 +1132,79 @@ $('#form-reponse-etape').addEventListener('submit', async event => {
     bouton.innerHTML = 'Valider ma réponse <span>→</span>'
   }
 })
+
+// --------------------------------------------------
+// TÉLÉCHARGEMENT DES PHOTOS DE L'ÉQUIPE
+// --------------------------------------------------
+
+$('#telecharger-photos-equipe').addEventListener('click', async () => {
+  const bouton = $('#telecharger-photos-equipe')
+  const message = $('#message-telechargement-photos')
+  const zoneLiens = $('#liens-telechargement-photos')
+
+  if (!jetonEquipe) {
+    message.textContent = 'Votre session a expiré. Saisissez à nouveau votre code équipe.'
+    message.style.color = '#A33A32'
+    return
+  }
+
+  bouton.disabled = true
+  bouton.textContent = 'Recherche de vos photos...'
+  message.textContent = ''
+  zoneLiens.innerHTML = ''
+
+  try {
+    const { data, error } = await supabase.functions.invoke(
+      'telecharger-photos-equipe',
+      { body: { jeton: jetonEquipe } }
+    )
+
+    if (error) {
+      throw new Error(error.message || 'Impossible de récupérer vos photos.')
+    }
+
+    if (!data?.succes) {
+      throw new Error(data?.erreur || 'Impossible de récupérer vos photos.')
+    }
+
+    const photos = Array.isArray(data.photos) ? data.photos : []
+
+    if (photos.length === 0) {
+      message.textContent = 'Aucune photo n’a été enregistrée pour cette équipe.'
+      message.style.color = '#174D36'
+      return
+    }
+
+    message.textContent = `${photos.length} photo(s) retrouvée(s). Touchez chaque lien pour télécharger votre photo.`
+    message.style.color = '#174D36'
+
+    photos.forEach((photo, index) => {
+      if (!photo?.url) return
+
+      const lien = document.createElement('a')
+      lien.href = photo.url
+      lien.target = '_blank'
+      lien.rel = 'noopener noreferrer'
+      lien.textContent = `Télécharger la photo – étape ${photo.etape || index + 1}`
+      lien.style.cssText = 'display:block;text-align:center;padding:13px 16px;background:#174D36;color:white;border-radius:10px;text-decoration:none;font-weight:600;'
+      zoneLiens.appendChild(lien)
+    })
+
+    if (!zoneLiens.children.length) {
+      message.textContent = 'Aucun lien de téléchargement n’a pu être créé.'
+      message.style.color = '#A33A32'
+    }
+
+  } catch (erreur) {
+    console.error('Téléchargement des photos impossible :', erreur)
+    message.textContent = erreur.message || 'Une erreur est survenue pendant la récupération des photos.'
+    message.style.color = '#A33A32'
+  } finally {
+    bouton.disabled = false
+    bouton.textContent = 'Récupérer mes photos'
+  }
+})
+
 $('#bouton-indice').addEventListener('click', () => {
   const stage = stages[etapeActuelle]
   if (!stage?.hint) return
