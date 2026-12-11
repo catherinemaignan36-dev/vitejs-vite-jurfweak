@@ -37,8 +37,8 @@ export function initialiserGestionEtapes({ supabase, stages, photosEtapes }) {
     <p id="message-etapes" role="status" style="margin-top:12px;"></p>
   `
 
-  tableau.appendChild(zone)
-
+  const zoneGestion = document.querySelector('#zone-gestion')
+  ;(zoneGestion || tableau).appendChild(zone)
   const bouton = zone.querySelector('#ouvrir-editeur-etapes')
   const contenu = zone.querySelector('#editeur-etapes-contenu')
   const select = zone.querySelector('#choix-etape')

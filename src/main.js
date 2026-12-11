@@ -1563,11 +1563,15 @@ function installerTableauVentes() {
 $('#onglet-gestion').addEventListener('click', () => {
   $('#zone-gestion').hidden = false
   $('#zone-ventes').hidden = true
+  $('#onglet-gestion').className = 'bouton-principal'
+  $('#onglet-ventes').className = 'bouton-secondaire'
 })
 
 $('#onglet-ventes').addEventListener('click', () => {
   $('#zone-gestion').hidden = true
   $('#zone-ventes').hidden = false
+  $('#onglet-gestion').className = 'bouton-secondaire'
+  $('#onglet-ventes').className = 'bouton-principal'
   chargerPaiements()
 })
 function normaliserStatutPaiement(statut) {
